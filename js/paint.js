@@ -365,21 +365,8 @@ function view(pg, ox, oy, vw, vh, lx, ly, t) {
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
-/* Lit pixels of one part of a painting, as a normal 2D canvas (used by "Save it") */
-function snapshot(pg, x, y, w, h, s = 2) {
-  const W = Math.round(w * s), H = Math.round(h * s), t = texture(W, H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), f = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-  gl.viewport(0, 0, W, H); gl.disable(gl.BLEND);
-  view(pg, -pg.x - x, -y, w, h, x + w * .2, y - 80, now());
-  const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  gl.deleteFramebuffer(f); gl.deleteTexture(t);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), im = c.createImageData(W, H);
-  for (let r = 0; r < H; r++) im.data.set(px.subarray((H - 1 - r) * W * 4, (H - r) * W * 4), r * W * 4);
-  c.putImageData(im, 0, 0); dirty = true; return cv;
-}
-
 window.Paint = {
-  init, setup, resize, render, decode, maskFrom, box, shadow, snapshot, curve, now, Painting, Stroke, paintings, lamp,
+  init, setup, resize, render, decode, maskFrom, box, shadow, curve, now, Painting, Stroke, paintings, lamp,
   clear() { paintings.forEach(p => p.free()); paintings.length = 0; dirty = true; },
   touch() { dirty = true; },
   get lost() { return gl.isContextLost(); },

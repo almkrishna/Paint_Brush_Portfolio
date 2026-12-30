@@ -205,10 +205,6 @@ function minePaint(dt) {
 $('#wipe').addEventListener('click', () => {
   for (const t of Crew.tasks) if (/^easel-(prime|pencil)/.test(t.key)) { t.done = false; t.busy = false; t.steps.forEach(s => s.live = null); Crew.agents.forEach(a => a.task === t && a.drop()); finished.delete(t.key); } count();
 });
-$('#save').addEventListener('click', () => {
-  if (!easel) return; const [x, y, w, h] = easel.rect, cv = Paint.snapshot(easel.pg, x, y, w, h, 1400 / w), a = document.createElement('a');
-  a.download = 'mohan-krishna-painted-by-me.png'; a.href = cv.toDataURL('image/png'); a.click();
-});
 
 /* ---- video on hover --------------------------------------------------- */
 $$('.piece').forEach(p => {

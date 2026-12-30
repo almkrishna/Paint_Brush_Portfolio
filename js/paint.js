@@ -19,7 +19,7 @@ const STROKE_FS = `#version 300 es
 precision highp float;
 in vec2 vP; in vec2 vUV;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oH;
-uniform int uMode;            // 0 pigment, 1 picture, 2 pencil, 3 ribbon, 4 soft shadow, 5 flat fill
+uniform int uMode;            // 0 pigment, 1 picture, 2 pencil, 3 ribbon, 4 soft shadow, 5 flat fill, 6 pencil on its own paper
 uniform float uW,uL,uSeed,uBody,uDry,uRag,uAlpha,uLod,uTime,uMaskOn,uClipRag;
 uniform vec3 uC1,uC2,uC3; uniform vec3 uPal[6];
 uniform vec4 uMaskRect,uSrcRect,uClip; uniform vec2 uFade;
@@ -44,6 +44,10 @@ void main(){
   float s3=vn(vec2(px*.11+uSeed*3.,u*.0035+uSeed*2.));
   float streak=s1*.55+s2*.45;
 
+  if(uMode==6){   // lays the finished drawing, paper and all, so going over it twice changes nothing
+    vec2 q=(vP-uSrcRect.xy)/uSrcRect.zw; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) discard;
+    a*=smoothstep(1.,.86,abs(v)); oC=vec4(mix(uC2,uC1,texture(uSrc,q).r)*a,a); oH=vec4(0.); return;
+  }
   if(uMode==2){
     vec2 q=(vP-uSrcRect.xy)/uSrcRect.zw; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) discard;
     float g=texture(uSrc,q).r; if(uFade.y>uFade.x) a*=1.-smoothstep(uFade.x,uFade.y,vP.y);
@@ -68,7 +72,7 @@ void main(){
     a*=1.-smoothstep(-.06,.06,f-(.15+.85*(vn(vec2(vP.x*.09,uSeed))*.55+vn(vec2(vP.x*.33,2.))*.45)));
   }
   if(uMaskOn>0.){
-    vec2 j=(vec2(vn(vP*.35),vn(vP.yx*.35+3.))-.5)*1.7;
+    vec2 j=(vec2(vn(vP*.35),vn(vP.yx*.35+3.))-.5)*min(1.7,uW*.05);
     a*=smoothstep(.35,.65,texture(uMask,(vP+j-uMaskRect.xy)/uMaskRect.zw).r);
   }
   vec3 c;
@@ -76,8 +80,8 @@ void main(){
     vec2 q=vP+(vec2(s1,s2)-.5)*uLod*3.;
     vec2 uv=(q-uSrcRect.xy)/uSrcRect.zw;
     if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) discard;
-    c=textureLod(uSrc,uv,uLod).rgb; a*=smoothstep(.3,.7,texture(uSrc,uv).a);
-    c*=1.+(streak-.5)*(.06+.05*uLod);
+    c=textureLod(uSrc,uv,uLod).rgb; a*=smoothstep(.3,.7,texture(uSrc,(vP-uSrcRect.xy)/uSrcRect.zw).a);
+    c*=1.+(streak-.5)*(.025+.06*uLod);
   } else if(uMode==3){
     float t=clamp(u/uL,0.,.9999)*5.+(s1-.5)*.5+(s3-.5)*.35; t=clamp(t,0.,4.999); int i=int(t);
     c=mix(uPal[i],uPal[i+1],smoothstep(.25,.75,fract(t)));

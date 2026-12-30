@@ -15,6 +15,7 @@ window.SITE = {
 /* Tubes of paint. Each letter or stroke is loaded with three of these. */
 window.PAINT = {
   canvas: '#F1F2F0', blue: '#1C2FD0', blueLight: '#3E63FF', blueDeep: '#101A86',
+  halo: ['#6FA8FF', '#8FC0FF', '#4A86F0'],   // the circle behind the portrait
   yellow: '#FFC20E', yellowLight: '#FFDE45', orange: '#FF8A12',
   red: '#E5391B', redLight: '#FF6A3C', redDeep: '#A81C10',
   green: '#0B7F5C', rose: '#D22B66', violet: '#6432C4',
@@ -34,7 +35,7 @@ window.WORK = [
     steps: [['Load', 'Six CSV files, about 116,000 rows, are stored exactly as they arrive (bronze).'],
       ['Clean', 'SQL procedures remove duplicate customers, fix broken dates and prices, and standardise names and codes (silver).'],
       ['Shape', 'One sales table linked to customers and products, ready for reports (gold).']],
-    tools: 'T-SQL, stored procedures, ETL, star schema, data quality checks' },
+    tools: 'SQL, stored procedures, ETL, star schema, data quality checks' },
   { id: 'genquery', title: 'GenQuery', url: repo('GenQuery'), note: 'On GitHub', video: true,
     text: 'Ask your data files a question in plain language and get an answer you can check.',
     steps: [['Load', 'CSV, Excel or Parquet files become database tables on your own computer.'],

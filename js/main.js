@@ -55,16 +55,16 @@ function headings(pg, list) {
   const tasks = [];
   list.forEach((h, hi) => {
     const cs = getComputedStyle(h.el), node = h.el.firstChild, text = node.data, size = parseFloat(cs.fontSize); m.font = `${size}px "Dela Gothic One"`; m.textBaseline = 'alphabetic';
-    const fm = m.measureText('H'), cap = fm.actualBoundingBoxAscent, first = document.createRange(); let gy0 = 1e9, gy1 = 0;
+    const fm = m.measureText('H'), tall = h.tall || 1, cap = fm.actualBoundingBoxAscent * tall, first = document.createRange(); let gy0 = 1e9, gy1 = 0;
     [...text].forEach((ch, i) => {
-      if (ch === ' ') return; const need = (typeof h.needs === 'function' ? h.needs(i) : h.needs) || []; first.setStart(node, i); first.setEnd(node, i + 1); const r = first.getBoundingClientRect(), x = r.left + scrollX - pg.x, base = r.top + scrollY - pg.y + (r.height - fm.fontBoundingBoxAscent - fm.fontBoundingBoxDescent) / 2 + fm.fontBoundingBoxAscent;
-      m.fillText(ch, x, base); const g = m.measureText(ch), gx = x - g.actualBoundingBoxLeft, gw = g.actualBoundingBoxLeft + g.actualBoundingBoxRight, gy = base - g.actualBoundingBoxAscent, gh = g.actualBoundingBoxAscent + g.actualBoundingBoxDescent; gy0 = Math.min(gy0, gy); gy1 = Math.max(gy1, gy + gh);
-      const cols = typeof h.colors === 'function' ? h.colors(i, text.length) : h.colors, w = cap * .47;
-      tasks.push(job(pg, `${pg.el.id}-h${hi}-${i}`, gy, gy + gh, { x: pg.x + gx, order: h.order ?? 1, needs: need, steps: LETTERS[ch].map(st => S.stroke(pg, st.pts.map(([a, b]) => [gx + a * gw, gy + b * gh]), { width: w, c: cols, smooth: st.smooth, masked: true, body: 1.15, dry: .06, rag: .05 }, cap * 6.6 + 480)) }));
+      if (ch === ' ') return; const need = (typeof h.needs === 'function' ? h.needs(i) : h.needs) || []; first.setStart(node, i); first.setEnd(node, i + 1); const r = first.getBoundingClientRect(), x = r.left + scrollX - pg.x, base = r.top + scrollY - pg.y + (r.height - fm.fontBoundingBoxAscent - fm.fontBoundingBoxDescent) / 2 + fm.fontBoundingBoxAscent + cap * (1 - 1 / tall) / 2;
+      m.save(); m.translate(x, base); m.scale(1, tall); m.fillText(ch, 0, 0); m.restore(); const g = m.measureText(ch), gx = x - g.actualBoundingBoxLeft, gw = g.actualBoundingBoxLeft + g.actualBoundingBoxRight, gy = base - g.actualBoundingBoxAscent * tall, gh = (g.actualBoundingBoxAscent + g.actualBoundingBoxDescent) * tall; gy0 = Math.min(gy0, gy); gy1 = Math.max(gy1, gy + gh);
+      const cols = typeof h.colors === 'function' ? h.colors(i, text.length) : h.colors, w = cap * .47 / Math.sqrt(tall);
+      tasks.push(job(pg, `${pg.el.id}-h${hi}-${i}`, gy, gy + gh, { x: pg.x + gx, order: h.order ?? 1, needs: need, steps: LETTERS[ch].map(st => S.stroke(pg, st.pts.map(([a, b]) => [gx + a * gw, gy + b * gh]), { width: w, c: cols, smooth: st.smooth, masked: true, body: 1.15 * Math.max(.22, Math.min(1, cap / 44)), dry: .06, rag: .05 }, cap * 6.6 + 480)) }));
     });
     // the pencil lines a sign painter rules first
     const b = boxes[hi], ln = y => [[b.x - 26, y + 1], [b.x + b.w * .5, y - 1], [b.x + b.w + 30, y]];
-    const rule = job(pg, `${pg.el.id}-r${hi}`, gy0, gy1, { kind: 'pencil', order: 0, needs: (typeof h.needs === 'function' ? [] : h.needs) || [], x: pg.x + b.x, steps: [ln(gy0), ln(gy1).reverse()].map(p => S.stroke(pg, p, { width: 2.4, c: [h.rule || C.graphite], body: .02, dry: .5, rag: .2, alpha: h.rule ? .5 : .55 }, 3600)) });
+    if (h.rule === false) return; const rule = job(pg, `${pg.el.id}-r${hi}`, gy0, gy1, { kind: 'pencil', order: 0, needs: (typeof h.needs === 'function' ? [] : h.needs) || [], x: pg.x + b.x, steps: [ln(gy0), ln(gy1).reverse()].map(p => S.stroke(pg, p, { width: 2.4, c: [h.rule || C.graphite], body: .02, dry: .5, rag: .2, alpha: h.rule ? .5 : .55 }, 3600)) });
     tasks.slice(-[...text].filter(c => c !== ' ').length).forEach(t => t.needs = [...t.needs, rule]);
   });
   pg.mask = Paint.maskFrom(m.canvas); return tasks;
@@ -72,11 +72,11 @@ function headings(pg, list) {
 const washes = (pg, els, color, o = {}) => els.map((el, i) => { if (el.classList.contains('washed')) return null; const b = at(pg, el); return job(pg, `${pg.el.id}-w-${o.tag || ''}${i}`, b.y, b.y + b.h, Object.assign({ order: 3, x: pg.x + b.x, steps: [S.wash(el, color)] }, o)); }).filter(Boolean);
 
 /* prime a white canvas, sketch on it, paint over the sketch */
-function framed(pg, id, el, frame, needs, tag) {
+function framed(pg, id, el, frame, needs, tag, paper) {
   const f = at(pg, frame), b = at(pg, el), rect = [b.x, b.y, b.w, b.h], y0 = f.y, y1 = f.y + f.h, o = { x: pg.x + f.x, order: 2 };
   const shade = job(pg, tag + '-shadow', y0, y1, { needs, time: .5, run: (n, d) => { if (d > 0) Paint.shadow(pg, f.x + 4, f.y + 14, f.w, f.h, 30, 1 - Math.pow(1 - .5, d)); } });
-  const prime = split(scrub(f, 0, Math.min(120, f.h / 4), .62, 0, .2), 2).map((p, i) => job(pg, `${tag}-prime${i}`, y0, y1, { ...o, order: 1, needs: [shade], steps: p.map(q => S.stroke(pg, q, { width: Math.min(120, f.h / 4), c: frame.classList.contains('featured') ? [C.yellow, '#FFD02E', '#FFAE12'] : [C.white, '#FFFFFF', '#EEF0F6'], clip: [f.x, f.y, f.w, f.h], body: .2, dry: 0, rag: .1 }, 3600)) }));
-  const sketch = split(scrub(b, .5, 90, .62), 2).map((p, i) => job(pg, `${tag}-pencil${i}`, y0, y1, { ...o, kind: 'pencil', needs: prime, steps: p.map(q => S.stroke(pg, q, { mode: 2, src: [id, 'pencil'], rect, width: 110, c: [C.graphite], alpha: .85, clip: rect }, 3400)) }));
+  const prime = split(scrub(f, 0, Math.min(120, f.h / 4), .62, 0, .2), 2).map((p, i) => job(pg, `${tag}-prime${i}`, y0, y1, { ...o, order: 1, needs: [shade], steps: p.map(q => S.stroke(pg, q, { width: Math.min(120, f.h / 4), c: frame.classList.contains('featured') ? [C.yellow, '#FFD02E', '#FFAE12'] : [C.white, '#FFFFFF', '#EEF0F6'], clip: [f.x, f.y, f.w, f.h], body: paper ? .03 : .2, dry: 0, rag: .1 }, 3600)) }));
+  const sketch = split(scrub(b, .5, 90, paper ? .5 : .62), 2).map((p, i) => job(pg, `${tag}-pencil${i}`, y0, y1, { ...o, kind: 'pencil', needs: prime, steps: p.map(q => S.stroke(pg, q, { mode: paper ? 6 : 2, src: [id, 'pencil'], rect, width: 110, c: [paper ? '#2B2B33' : C.graphite, C.white], alpha: paper ? 1 : .85, clip: rect }, 3400)) }));
   return { f, b, rect, sketch, prime, o, y0, y1 };
 }
 function picture(pg, id, el, frame, needs) {
@@ -86,35 +86,35 @@ function picture(pg, id, el, frame, needs) {
 }
 /* a hake brush floods a whole section, two passes at a time */
 function flood(pg, c, o = {}) {
-  const W = Math.max(150, Math.min(270, pg.w * .19)), n = Math.ceil((pg.h - W * .3) / (W * .72)), rows = []; let prev = [];
-  for (let i = 0; i <= n; i++) { const y = Math.min(pg.h - (o.toEdge ? 0 : W * .6), W * .62 + i * W * .72), a = [[-W * .5, y], [pg.w * .3, y + W * .05], [pg.w * .7, y - W * .05], [pg.w + W * .5, y]]; rows.push(i % 2 ? a.reverse() : a); }
+  const W = Math.max(150, Math.min(270, pg.w * .19)), y0 = W * (o.flush ? .34 : .62), n = Math.ceil((pg.h - y0 + W * .32) / (W * .72)), rows = []; let prev = [];
+  for (let i = 0; i <= n; i++) { const y = Math.min(pg.h - (o.toEdge ? 0 : W * .6), y0 + i * W * .72), a = [[-W * .5, y], [pg.w * .3, y + W * .05], [pg.w * .7, y - W * .05], [pg.w + W * .5, y]]; rows.push(i % 2 ? a.reverse() : a); }
   const out = []; split(rows, Math.ceil(rows.length / 2)).forEach((p, i) => { const y0 = p[0][0][1] - W, t = job(pg, `${pg.el.id}-flood${i}`, Math.max(0, y0), p[p.length - 1][0][1], { kind: 'wide', order: 0, needs: prev, steps: p.map(q => S.stroke(pg, q, { width: W, c, body: .5, dry: .08, rag: .13 }, pg.w * 2.5 + 900)) }); prev = [t]; out.push(t); });
   return y => { const k = out.findIndex(t => t.bottom - pg.y > y + 40); return [out[k < 0 ? out.length - 1 : k]]; };
 }
 
 /* ---- the sections --------------------------------------------------- */
 function hero() {
-  const el = $('#home'), pg = pages.home = new Paint.Painting(el, C.canvas), s = at(pg, $('.sun')), cx = s.x + s.w / 2, cy = s.y + s.h / 2, R = s.w / 2, W = R * .27;
-  const spiral = [], turns = (R - W * .45) / (W * .66); for (let i = 0; i <= turns * 26; i++) { const a = i / 26 * 6.283 - 1.9, r = i / 26 * W * .66; spiral.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
-  for (let i = 1; i <= 20; i++) { const a = turns * 6.283 - 1.9 + i / 26 * 6.283; spiral.push([cx + Math.cos(a) * (R - W * .45), cy + Math.sin(a) * (R - W * .45)]); }
-  const sun = job(pg, 'sun', s.y, s.y + s.h, { x: cx, order: 0, steps: [S.stroke(pg, spiral, { width: W, c: [C.yellow, C.yellowLight, C.orange], body: 1.5, dry: .03, rag: .14 }, R * 17)] });
-  const rays = [], N = 26; for (let i = 0; i < N; i++) { const a = i / N * 6.283 - 1.6, r0 = R * 1.08, r1 = R * (i % 2 ? 1.24 : 1.4), xm = cx + Math.cos(a) * R * 1.24, ym = cy + Math.sin(a) * R * 1.24; if (cy + Math.sin(a) * r1 < 66 && xm > $('.bar nav').getBoundingClientRect().left - 40) continue; if ($$('h1 .paint', el).some(q => { const l = at(pg, q); return xm > l.x - 20 && xm < l.x + l.w + 20 && ym > l.y - 4 && ym < l.y + l.h * 1.04; })) continue; const pb = at(pg, $('.portrait')); if (ym > pb.y + pb.h * .6 && xm > pb.x && xm < pb.x + pb.w) continue; rays.push([[cx + Math.cos(a) * r0, cy + Math.sin(a) * r0], [cx + Math.cos(a) * r1, cy + Math.sin(a) * r1]]); }
-  const beams = split(rays, 3).map((p, i) => job(pg, `rays${i}`, s.y, s.y + s.h, { x: cx, needs: [sun], order: 2, steps: p.map((q, j) => S.stroke(pg, q, { width: R * .072, c: j % 3 ? [C.yellow, C.yellowLight, C.orange] : [C.orange, C.yellow, C.redLight], body: 1.5, dry: .3, rag: .3 }, 900)) }));
-  // letters that touch the sun wait for it; the portrait waits for the letters it covers
-  const halves = $$('.paint', el), blue = [C.blue, C.blueLight, C.blueDeep], touches = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  const spot = (h, i) => { const r = document.createRange(); r.setStart(h.firstChild, i); r.setEnd(h.firstChild, i + 1); return at(pg, r); }, spots = halves.flatMap(h => [...h.textContent].map((_, i) => spot(h, i)));
-  const letters = headings(pg, halves.map(h => ({ el: h, colors: blue, order: 0, needs: i => touches(spot(h, i), s) ? [sun] : [] })));
-  // the portrait sits on top of both
-  const b = at(pg, $('.portrait')), rect = [b.x, b.y, b.w, b.h], fade = [b.y + b.h * .70, b.y + b.h * .99], clip = [b.x - 20, b.y - 20, b.w - 40, b.h + 40], y0 = b.y, y1 = b.y + b.h;
-  const base = { src: ['portrait', 'paint'], rect, mode: 1, clip, clipRag: 44 }, P = (key, paths, o, speed, needs, order = 1, n = 3) => split(paths, n).map((p, i) => job(pg, key + i, y0, y1, { x: b.x, needs, order, kind: o.mode === 2 ? 'pencil' : 'brush', steps: p.map(q => S.stroke(pg, q, { ...base, ...o }, speed)) }));
-  const line = P('p-line', scrub(b, .55, 120, .6), { mode: 2, src: ['portrait', 'pencil'], width: 150, c: ['#22222A'], alpha: .92, fade }, 9000, [sun, ...beams, ...letters.filter((_, i) => touches(spots[i], b))], 0, 3);
-  const block = P('p-block', scrub(b, -.7, 96, .55), { width: 96, lod: 5, body: 1.1, dry: .22, rag: .22, fade, c: ['#8A5236'] }, 5200, line, 0, 5);
-  const form = P('p-form', scrub(b, .35, 50, .56), { width: 50, lod: 2.4, body: .8, dry: .22, rag: .18, fade: [fade[0] - b.h * .03, fade[1] - b.h * .06], c: ['#B0714A'] }, 4700, block, 0, 6);
-  P('p-fine', scrub({ ...b, h: b.h * .9 }, -.5, 34, .54), { width: 34, lod: 0, body: .24, dry: 0, rag: .1, fade: [fade[0] - b.h * .05, fade[1] - b.h * .09], c: ['#C98A5E'] }, 4800, form, 0, 9);
-  washes(pg, $$('.wash', el), C.blue, { order: 1, needs: [sun] });
+  const el = $('#home'), pg = pages.home = new Paint.Painting(el, C.canvas), b = at(pg, $('.portrait')), small = innerWidth <= 820;
+  // on a phone the one-line name is too small for brush strokes, so it is brushed on as solid letters
+  const plain = parseFloat(getComputedStyle($('h1', el)).fontSize) < 26; $('h1', el).classList.toggle('plain', plain);
+  $$('.paint', el).forEach(h => plain ? h.classList.contains('washed') || h.classList.add('wash') : h.classList.remove('wash', 'washed'));
+  if (!plain) headings(pg, $$('.paint', el).map(h => ({ el: h, colors: small ? [C.blue, '#2A44EE', C.blueDeep] : [C.blue, C.blueLight, C.blueDeep], order: 0, rule: false, tall: parseFloat(getComputedStyle(el).getPropertyValue('--stretch')) || 1 })));
+  // a circle of paint behind the head, wound outwards in one stroke
+  const o = at(pg, $('.halo')), R = o.w / 2, cx = o.x + R, cy = o.y + R, thick = R * .27, coil = [], turns = (R - thick * .45) / (thick * .66);
+  for (let i = 0; i <= (turns + .8) * 26; i++) { const t = i / 26, r = Math.min(t, turns) * thick * .66, a = 1.571 + (t - turns - .8) * 6.283; coil.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }   // ends behind the neck, out of sight
+  const halo = job(pg, 'halo', o.y, o.y + o.h, { x: cx, order: 0, steps: [S.stroke(pg, coil, { width: thick, c: C.halo, body: 1.5, dry: .03, rag: .14 }, R * 17)] });
+  // the shoulders stand on a blue edge: the wall of the next section, or a shelf on a phone
+  const edge = small ? b.y + b.w * .89 : pg.h - 4, cut = small ? edge : pg.h, rect = [b.x, b.y, b.w, b.h], clip = [b.x, b.y - 20, b.w, cut - b.y + 20], y1 = Math.min(cut, b.y + b.h), box = { ...b, h: y1 - b.y };
+  const base = { src: ['portrait', 'paint'], rect, mode: 1, clip }, P = (key, paths, o, speed, needs, order = 1, n = 3) => split(paths, n).map((p, i) => job(pg, key + i, b.y, y1, { x: b.x, needs, order, kind: o.mode === 2 ? 'pencil' : 'brush', steps: p.map(q => S.stroke(pg, q, { ...base, ...o }, speed)) }));
+  const line = P('p-line', scrub(box, .55, 120, .6), { mode: 2, src: ['portrait', 'pencil'], width: 150, c: ['#22222A'], alpha: .92 }, 9000, [halo], 0, 3);
+  const block = P('p-block', scrub(box, -.7, 96, .55), { width: 96, lod: 5, body: 1.1, dry: .22, rag: .22, c: ['#8A5236'] }, 5200, line, 0, 5);
+  const form = P('p-form', scrub(box, .35, 50, .56), { width: 50, lod: 2.4, body: .8, dry: .22, rag: .18, c: ['#B0714A'] }, 4700, block, 0, 6);
+  const fine = P('p-fine', scrub(box, -.5, 34, .54), { width: 34, lod: 0, body: .05, dry: 0, rag: .1, c: ['#C98A5E'] }, 4800, form, 0, 9);
+  const T = small ? 26 : 62; job(pg, 'floor', b.y, edge, { order: 0, needs: fine, steps: [S.stroke(pg, [[-40, edge], [pg.w * .3, edge + T * .05], [pg.w * .7, edge - T * .05], [pg.w + 40, edge]], { width: T, c: [C.blue, '#2A44EE', '#1424A8'], body: .5, dry: 0, rag: .2 }, 2600)] });
+  washes(pg, $$('.wash', el), C.blue, { order: 1 });
 }
 function work() {
-  const el = $('#work'), pg = pages.work = new Paint.Painting(el, C.canvas), wet = flood(pg, [C.blue, '#2A44EE', '#1424A8']), hs = $$('.paint', el);
+  const el = $('#work'), pg = pages.work = new Paint.Painting(el, C.canvas), wet = flood(pg, [C.blue, '#2A44EE', '#1424A8'], { flush: innerWidth > 820 }), hs = $$('.paint', el);
   headings(pg, hs.map((h, i) => ({ el: h, colors: [C.white, '#FFFFFF', '#FFE489'], needs: wet(at(pg, h).y + at(pg, h).h), rule: '#A9B6FF' })));
   $$('.piece', el).forEach(p => { const b = at(pg, p), fine = picture(pg, p.dataset.id, $('.shot', p), p, wet(b.y + b.h)); washes(pg, [$('.cap', p)], C.blue, { tag: p.dataset.id, needs: fine.slice(0, 1) }); });
   $$('.group', el).forEach((g, i) => { const b = at(pg, g); washes(pg, $$('.wash', g), C.yellow, { tag: 'group' + i, needs: wet(b.y + b.h) }); });
@@ -142,7 +142,7 @@ function play() {
   const el = $('#paint-me'), pg = pages.play = new Paint.Painting(el, C.canvas), wet = flood(pg, [C.yellow, '#FFD02E', '#FFAE12'], { toEdge: true }), hs = $$('.paint', el), all = wet(1e9);
   headings(pg, hs.map(h => ({ el: h, colors: [C.blue, C.blueLight, C.blueDeep], needs: wet(at(pg, h).y + at(pg, h).h) })));
   washes(pg, $$('.wash', el), C.blue, { needs: all });
-  const box = $('.easel', el), f = framed(pg, 'front', box, box, all, 'easel');
+  const box = $('.easel', el), f = framed(pg, 'front', box, box, all, 'easel', true);
   $$('.tubes button', el).forEach((b, i) => { const r = at(pg, b), cx = r.x + r.w / 2, cy = r.y + r.h / 2, q = r.w / 62, p = []; for (let k = 0; k < 34; k++) p.push([cx + Math.cos(k * .42) * k * .52 * q, cy + Math.sin(k * .42) * k * .52 * q]); job(pg, `tube${i}`, r.y, r.y + r.h, { x: r.x + pg.x, order: 2, needs: all, steps: [S.stroke(pg, p, { width: 23 * q, c: TUBES[i].slice(1), body: 2.1, dry: 0, rag: .16 }, 420)] }); });
   easel = { pg, ...f };
 }

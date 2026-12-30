@@ -43,14 +43,16 @@ section { position: relative; }
 .bar.moved { color: var(--ink); } .bar.moved .name, .bar.moved nav { background: #fff; box-shadow: 0 1px 2px rgba(16, 20, 80, .2), 0 10px 26px rgba(16, 20, 80, .16); }
 
 /* hero */
-.hero { height: max(100svh, 620px); overflow: hidden; --name: min(56vw, 88svh); --mid: 77%; }
-.hero h1 { position: absolute; left: var(--edge); top: 12.5svh; font-weight: 400; letter-spacing: -.01em; }
-/* four lines, each sized to the same width: the divisor is how many ems wide that word is */
-.hero h1 .paint { line-height: .82; } .hero h1 .paint:nth-child(1) { font-size: calc(var(--name) / 6.169); } .hero h1 .paint:nth-child(2) { font-size: calc(var(--name) / 4.754); } .hero h1 .paint:nth-child(3) { font-size: calc(var(--name) / 6.094); } .hero h1 .paint:nth-child(4) { font-size: calc(var(--name) / 8.262); }
-.sun { position: absolute; left: var(--mid); top: 41svh; width: min(39vw, 64svh); aspect-ratio: 1; transform: translate(-50%, -50%); }
-.portrait { position: absolute; width: min(43.5vw, 74svh); aspect-ratio: 1200 / 1220; left: var(--mid); top: 17svh; transform: translateX(-50%); }
-.hero-left { position: absolute; left: var(--edge); top: 64svh; width: min(31vw, 460px); display: grid; gap: 26px; }
-.hero-right { position: absolute; left: calc(var(--edge) + min(34vw, 510px)); top: 64svh; width: min(18vw, 256px); display: grid; gap: 12px; font-size: 16px; line-height: 1.45; color: var(--ink); }
+.hero { --tall: max(100svh, 620px); --name: calc(100vw - 2 * clamp(12px, 1.9vw, 36px)); --stretch: 1.32; --top: clamp(68px, 9.6svh, 110px); --under: calc(var(--top) + var(--name) * .045 + 1.2svh); height: var(--tall); overflow: hidden; }
+/* the full name on one line, as wide as the page: the divisor is how many ems wide it is.
+   --stretch makes the letters taller without making them wider */
+.hero h1 { position: absolute; left: 0; right: 0; top: var(--top); display: flex; justify-content: center; gap: .25em; font-size: calc(var(--name) / 25.7); font-weight: 400; letter-spacing: -.025em; word-spacing: .06em; }
+.hero h1 .paint { line-height: calc(.86 * var(--stretch)); } .hero h1.plain .paint { color: var(--blue); transform: scaleY(var(--stretch)); }
+/* the picture runs a little past the bottom, so the shoulders stand on the edge of the page */
+.portrait { position: absolute; left: 50%; top: calc(var(--under) + 14svh); height: calc((var(--tall) - var(--under) - 14svh) / .885); aspect-ratio: 1200 / 1220; transform: translateX(-50%); }
+.halo { position: absolute; left: 50%; --size: min(62svh, 42vw); top: calc(var(--under) + 37svh - var(--size) / 2); width: var(--size); aspect-ratio: 1; transform: translateX(-50%); }
+.hero-left, .hero-right { position: absolute; top: calc(var(--under) + 33svh); } .hero-left { left: var(--edge); width: min(27vw, 420px); display: grid; gap: min(26px, 3svh); }
+.hero-right { right: var(--edge); width: min(22vw, 300px); display: grid; gap: 12px; font-size: 17px; line-height: 1.45; color: var(--ink); }
 .hero-right p, .cap p, .tale p { text-wrap: pretty; }
 .hero-right p + p { color: var(--soft); } .hero-right a { font-weight: 600; text-underline-offset: 3px; }
 
@@ -103,9 +105,9 @@ h2 .paint + .paint { margin-top: -.04em; }
 
 @media (max-width: 820px) {
   body { font-size: 17px; } .bar { padding: 16px var(--edge); font-size: 15px; } .bar nav a:nth-child(3), .bar .long { display: none; }
-  .hero { height: auto; min-height: 100svh; padding-bottom: 90px; }
-  .hero h1 { position: relative; inset: auto; padding: 70px var(--edge) 0; height: calc(70px + 132vw); }
-  .hero { --mid: 50%; --name: calc(100vw - 2 * var(--edge)); } .sun { top: calc(70px + 90vw); width: 76vw; } .portrait { top: calc(70px + 50vw); width: 80vw; }
+  .hero { height: auto; min-height: 100svh; padding-bottom: 90px; --name: calc(100vw - 26px); --top: 72px; --under: calc(var(--top) + var(--name) * .045 + 8px); }
+  .hero h1 { position: relative; inset: auto; align-items: flex-start; padding-top: var(--top); height: calc(var(--under) + 101vw + 20px); }
+  .portrait { top: calc(var(--under) + 12vw); width: 100vw; height: auto; } .halo { top: calc(var(--under) + 7vw); width: 76vw; }
   .hero-left, .hero-right { position: relative; inset: auto; width: auto; margin: 22px var(--edge) 0; } .hero-left { gap: 18px; } .hero-right { margin-top: 34px; } .hero-right { font-size: 17px; }
   .work-top, .play { grid-template-columns: 1fr; } h2 { font-size: 13.4vw; } .hello h2 { font-size: 19vw; } .play h2 { font-size: 19vw; }
   .piece:nth-child(n), .piece.featured + .piece { grid-column: 1 / -1; margin-top: 0; } .cap { min-height: 116px; }
